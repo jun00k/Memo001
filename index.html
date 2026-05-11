@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="きょうのメモ">
+<link rel="manifest" href="data:application/json,{}">
+<title>きょうのメモ</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(160deg, #FFF5F9 0%, #F0F4FF 40%, #F5FFF5 70%, #FFFBF0 100%);
+    font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic Pro', sans-serif;
+    overflow-x: hidden;
+  }
+  @keyframes floaty{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-15px) rotate(5deg)}}
+  @keyframes slideUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes popIn{0%{transform:scale(.85);opacity:0}70%{transform:scale(1.04)}100%{transform:scale(1);opacity:1}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+  .deco { position: fixed; pointer-events: none; z-index: 0; opacity: 0.12; }
+  .wrap { position: relative; z-index: 1; max-width: 440px; margin: 0 auto; padding: 20px 16px 110px; }
+
+  .header { text-align: center; padding: 20px 0 8px; animation: slideUp 0.5s ease; }
+  .header-icon { font-size: 36px; margin-bottom: 2px; }
+  .header h1 { font-size: 21px; font-weight: 700; color: #7B6B8A; letter-spacing: 0.05em; margin-bottom: 3px; }
+  .header p { font-size: 11px; color: #B8A8C0; font-weight: 500; }
+
+  .export-bar { text-align: center; padding: 6px 0 10px; animation: fadeIn 0.3s; }
+  .export-btn {
+    padding: 6px 16px; border-radius: 16px; border: 1px solid #E0D8E4;
+    font-size: 11px; font-weight: 600; font-family: inherit; cursor: pointer;
+    background: white; color: #9B8BA8; box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+  }
+  .export-msg {
+    text-align: center; padding: 8px 16px; border-radius: 12px; margin-bottom: 12px;
+    font-size: 12px; font-weight: 600; animation: fadeIn 0.3s;
+    background: #EAFAF0; color: #5A9A6A;
+  }
+
+  .filters {
+    display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; padding: 2px 0;
+    animation: slideUp 0.5s ease 0.08s both; -webkit-overflow-scrolling: touch;
+  }
+  .pill {
+    padding: 6px 13px; border-radius: 20px; border: none; font-size: 12px;
+    font-weight: 600; font-family: 'Zen Maru Gothic', sans-serif; cursor: pointer;
+    transition: all 0.2s; white-space: nowrap; flex-shrink: 0;
+  }
+  .pill.active { color: white; }
+
+  .input-panel {
+    background: white; border-radius: 20px; padding: 18px; margin-bottom: 14px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.06); animation: popIn 0.3s ease;
+  }
+  .input-panel label { font-size: 12px; color: #9B8BA8; font-weight: 600; display: block; margin-bottom: 10px; }
+  .cat-btns { display: flex; gap: 7px; margin-bottom: 14px; flex-wrap: wrap; }
+  .cat-btn {
+    padding: 7px 14px; border-radius: 14px; border: 2px solid transparent;
+    font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; transition: all 0.2s;
+    background: #F8F6FA; color: #9B8BA8;
+  }
+  .cat-btn.selected { background: var(--cat-bg); color: var(--cat-accent); border-color: var(--cat-accent); }
+
+  textarea {
+    width: 100%; padding: 12px 14px; border-radius: 14px; border: 2px solid #EDE8F0;
+    font-size: 14px; font-family: inherit; resize: none; outline: none; background: #FCFAFD;
+    color: #5A4A68; line-height: 1.7; transition: border-color 0.2s;
+  }
+  textarea:focus { border-color: #C8B0D8; }
+  textarea::placeholder { color: #C8B8C8; }
+
+  .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
+  .btn-cancel {
+    padding: 9px 16px; border-radius: 14px; border: none; font-size: 13px;
+    font-weight: 600; font-family: inherit; cursor: pointer; background: #F0ECF4; color: #9B8BA8;
+  }
+  .btn-save {
+    padding: 9px 20px; border-radius: 14px; border: none; font-size: 13px; font-weight: 700;
+    font-family: inherit; cursor: pointer; transition: all 0.2s;
+  }
+  .btn-save.enabled {
+    background: linear-gradient(135deg, #A8D8B0, #88C8A0); color: white;
+    box-shadow: 0 3px 12px rgba(136,200,160,0.4);
+  }
+  .btn-save.disabled { background: #E8E4EC; color: #C0B8C8; cursor: default; }
+
+  .welcome { text-align: center; padding: 36px 20px; animation: slideUp 0.5s ease 0.15s both; }
+  .welcome-icon { font-size: 52px; margin-bottom: 10px; }
+  .welcome p { font-size: 14px; color: #9B8BA8; font-weight: 500; line-height: 2; }
+
+  .memo-list { display: flex; flex-direction: column; gap: 10px; }
+  .memo-card {
+    background: white; border-radius: 16px; padding: 14px 16px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.04); transition: all 0.2s;
+    animation: slideUp 0.4s ease both;
+  }
+  .memo-card:active { transform: scale(0.98); }
+  .memo-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 7px; }
+  .memo-tag {
+    padding: 3px 10px; border-radius: 10px; font-size: 11px; font-weight: 600;
+  }
+  .memo-del {
+    background: none; border: none; cursor: pointer; font-size: 13px;
+    color: #D0C8D4; padding: 0 2px; line-height: 1;
+  }
+  .memo-del:hover { color: #FF8296; }
+  .memo-text {
+    font-size: 14px; color: #5A4A68; margin-bottom: 7px; line-height: 1.8;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .memo-time { font-size: 11px; color: #C0B8C8; font-weight: 500; }
+  .memo-count { text-align: center; padding: 20px 0 0; font-size: 11px; color: #C0B8C8; font-weight: 500; }
+
+  .fab {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+    width: 62px; height: 62px; border-radius: 50%; border: none; cursor: pointer;
+    font-size: 26px; background: linear-gradient(135deg, #FFB8C8, #FF8FA8);
+    color: white; box-shadow: 0 6px 24px rgba(255,143,168,0.4);
+    z-index: 10; display: flex; align-items: center; justify-content: center;
+    animation: popIn 0.4s ease 0.2s both;
+  }
+  .fab:active { transform: translateX(-50%) scale(0.92); }
+</style>
+</head>
+<body>
+
+<!-- Floating decorations -->
+<div class="deco" style="font-size:18px;top:10%;left:5%;animation:floaty 6s ease-in-out infinite 0s">🌸</div>
+<div class="deco" style="font-size:22px;top:25%;left:21%;animation:floaty 8s ease-in-out infinite 0.8s">🍃</div>
+<div class="deco" style="font-size:26px;top:40%;left:37%;animation:floaty 10s ease-in-out infinite 1.6s">☁️</div>
+<div class="deco" style="font-size:30px;top:55%;left:53%;animation:floaty 12s ease-in-out infinite 2.4s">🌼</div>
+<div class="deco" style="font-size:34px;top:70%;left:69%;animation:floaty 14s ease-in-out infinite 3.2s">🦋</div>
+<div class="deco" style="font-size:38px;top:85%;left:85%;animation:floaty 16s ease-in-out infinite 4s">🐝</div>
+
+<div class="wrap" id="app"></div>
+
+<script>
+const CATEGORIES = [
+  { id: "work", label: "おしごと", emoji: "💼", bg: "#EBF4FA", accent: "#7EB3D0" },
+  { id: "farm", label: "はたけ", emoji: "🌱", bg: "#EAFAF0", accent: "#7EC89A" },
+  { id: "house", label: "おうち", emoji: "🏠", bg: "#FAEBF4", accent: "#D09ABB" },
+  { id: "other", label: "そのほか", emoji: "✨", bg: "#FAF5EB", accent: "#D0C07E" },
+];
+
+let memos = [];
+let filterCat = "all";
+let showInput = false;
+let selectedCat = null;
+let showExportMsg = false;
+let currentText = "";
+
+function saveTextarea() {
+  const ta = document.getElementById("memo-textarea");
+  if (ta) currentText = ta.value;
+}
+
+function loadMemos() {
+  try {
+    const d = localStorage.getItem("kyou-no-memo");
+    if (d) memos = JSON.parse(d);
+  } catch(e) {}
+}
+
+function saveMemos() {
+  try { localStorage.setItem("kyou-no-memo", JSON.stringify(memos)); } catch(e) {}
+}
+
+function getCat(id) { return CATEGORIES.find(c => c.id === id); }
+
+function formatDate(d) {
+  return {
+    date: d.toLocaleDateString("ja-JP", { year: "numeric", month: "long", day: "numeric" }),
+    time: d.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }),
+    csvDate: d.toLocaleDateString("ja-JP"),
+    csvTime: d.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }),
+  };
+}
+
+function addMemo() {
+  const ta = document.getElementById("memo-textarea");
+  if (!ta || !ta.value.trim() || !selectedCat) return;
+  const now = new Date();
+  const f = formatDate(now);
+  memos.unshift({
+    id: Date.now(), text: ta.value.trim(), category: selectedCat,
+    date: f.date, time: f.time, csvDate: f.csvDate, csvTime: f.csvTime,
+  });
+  saveMemos();
+  showInput = false; selectedCat = null; currentText = "";
+  render();
+}
+
+function deleteMemo(id) {
+  memos = memos.filter(m => m.id !== id);
+  saveMemos();
+  render();
+}
+
+function exportCSV() {
+  if (memos.length === 0) return;
+  const header = "日付,時間,カテゴリ,メモ内容";
+  const rows = [...memos].reverse().map(m => {
+    const cat = getCat(m.category);
+    const safe = m.text.replace(/"/g, '""').replace(/\n/g, ' ');
+    return `${m.csvDate},${m.csvTime},${cat?.label || m.category},"${safe}"`;
+  });
+  const csv = "\uFEFF" + header + "\n" + rows.join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `きょうのメモ_${new Date().toLocaleDateString("ja-JP").replace(/\//g, "-")}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showExportMsg = true;
+  render();
+  setTimeout(() => { showExportMsg = false; render(); }, 4000);
+}
+
+function render() {
+  const app = document.getElementById("app");
+  const filtered = filterCat === "all" ? memos : memos.filter(m => m.category === filterCat);
+
+  let html = '';
+
+  // Header
+  html += `<div class="header">
+    <div class="header-icon">📝</div>
+    <h1>きょうのメモ</h1>
+    <p>きづいたこと、なんでもかきとめよう</p>
+  </div>`;
+
+  // Export button
+  if (memos.length > 0 && !showInput) {
+    html += `<div class="export-bar"><button class="export-btn" onclick="exportCSV()">📊 CSVでエクスポート</button></div>`;
+  }
+
+  // Export message
+  if (showExportMsg) {
+    html += `<div class="export-msg">✅ CSVをダウンロードしました！Googleスプレッドシートにインポートできます</div>`;
+  }
+
+  // Filter tabs
+  html += `<div class="filters">`;
+  html += `<button class="pill ${filterCat==="all"?"active":""}" style="background:${filterCat==="all"?"#7B6B8A":"white"};color:${filterCat==="all"?"white":"#7B6B8A"};box-shadow:${filterCat==="all"?"0 3px 12px #7B6B8A40":"0 2px 8px rgba(0,0,0,0.05)"}" onclick="filterCat='all';render()">ぜんぶ</button>`;
+  CATEGORIES.forEach(c => {
+    const active = filterCat === c.id;
+    html += `<button class="pill ${active?"active":""}" style="background:${active?c.accent:"white"};color:${active?"white":c.accent};box-shadow:${active?`0 3px 12px ${c.accent}40`:"0 2px 8px rgba(0,0,0,0.05)"}" onclick="filterCat='${c.id}';render()">${c.emoji} ${c.label}</button>`;
+  });
+  html += `</div>`;
+
+  // Input panel
+  if (showInput) {
+    html += `<div class="input-panel">
+      <label>カテゴリをえらんでね</label>
+      <div class="cat-btns">`;
+    CATEGORIES.forEach(c => {
+      const sel = selectedCat === c.id;
+      html += `<button class="cat-btn ${sel?"selected":""}" style="${sel?`--cat-bg:${c.bg};--cat-accent:${c.accent};background:${c.bg};color:${c.accent};border-color:${c.accent}`:""}" onclick="saveTextarea();selectedCat='${c.id}';render()">${c.emoji} ${c.label}</button>`;
+    });
+    html += `</div>
+      <textarea id="memo-textarea" rows="3" placeholder="メモをかいてね...&#10;💡 声で入力するときはキーボードの🎤をつかってね">${escapeHtml(currentText)}</textarea>
+      <div class="actions">
+        <button class="btn-cancel" onclick="showInput=false;selectedCat=null;currentText='';render()">やめる</button>
+        <button class="btn-save" id="save-btn" onclick="addMemo()">ほぞん 💾</button>
+      </div>
+    </div>`;
+  }
+
+  // Welcome
+  if (memos.length === 0 && !showInput) {
+    html += `<div class="welcome"><div class="welcome-icon">🌷</div><p>まだメモがないよ<br>下のボタンからはじめよう！</p></div>`;
+  }
+
+  // Memo list
+  html += `<div class="memo-list">`;
+  filtered.forEach((memo, i) => {
+    const cat = getCat(memo.category);
+    html += `<div class="memo-card" style="border-left:4px solid ${cat?.accent||"#ccc"};animation-delay:${i*0.04}s">
+      <div class="memo-head">
+        <span class="memo-tag" style="background:${cat?.bg};color:${cat?.accent}">${cat?.emoji} ${cat?.label}</span>
+        <button class="memo-del" onclick="deleteMemo(${memo.id})">✕</button>
+      </div>
+      <div class="memo-text">${escapeHtml(memo.text)}</div>
+      <div class="memo-time">${memo.date}　${memo.time}</div>
+    </div>`;
+  });
+  html += `</div>`;
+
+  // Count
+  if (memos.length > 0) {
+    html += `<div class="memo-count">ぜんぶで ${memos.length} けんのメモ</div>`;
+  }
+
+  // FAB
+  if (!showInput) {
+    html += `<button class="fab" onclick="showInput=true;render();setTimeout(()=>{const t=document.getElementById('memo-textarea');if(t)t.focus()},100)">✏️</button>`;
+  }
+
+  app.innerHTML = html;
+
+  // Update save button state
+  updateSaveBtn();
+}
+
+function updateSaveBtn() {
+  const ta = document.getElementById("memo-textarea");
+  const btn = document.getElementById("save-btn");
+  if (!ta || !btn) return;
+
+  function check() {
+    const ok = ta.value.trim() && selectedCat;
+    btn.className = "btn-save " + (ok ? "enabled" : "disabled");
+  }
+  ta.addEventListener("input", check);
+  check();
+}
+
+function escapeHtml(text) {
+  const d = document.createElement("div");
+  d.textContent = text;
+  return d.innerHTML;
+}
+
+// Init
+loadMemos();
+render();
+</script>
+</body>
+</html>
